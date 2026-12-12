@@ -1,0 +1,50 @@
+name: Feature Request
+description: Suggest a new optical format, disc template, converter option, or UX improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **DiscForge** better? Share your use case and proposed behavior below.
+
+  - type: dropdown
+    id: target_module
+    attributes:
+      label: Feature Category
+      options:
+        - Author ISO & Filesystems (ISO9660 / Joliet / Rock Ridge / UDF)
+        - Disc Templates (CD / Audio CD / Mixed-Mode / DVD / HD-DVD / Blu-ray)
+        - CDs & Optical Image Converter
+        - Explorer & Track Inspector
+        - Audio CD Ripper & Audio Codecs
+        - Sheet Editor (.cue / .toc / .ccd / .mds)
+        - UI / Performance / Accessibility
+        - Language & Localization
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or disc format are you trying to handle that isn't supported yet?
+      placeholder: Describe the disc type, emulator/player target, or workflow limitation...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Feature
+      description: Describe how you would like this feature to work in the app.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference_specs
+    attributes:
+      label: Reference Tools, Specs, or Sample Formats (Optional)
+      description: Mention any reference software (e.g. cdrdao, CloneCD, Alcohol 120%, MAME chdman, mkisofs) or format specifications.
+    validations:
+      required: false

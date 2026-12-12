@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">홈</string>
+    <string name="nav_author">제작</string>
+    <string name="nav_explorer">탐색기</string>
+    <string name="nav_templates">템플릿</string>
+    <string name="nav_settings">설정</string>
+</resources>

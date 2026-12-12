@@ -1,0 +1,75 @@
+name: Language / Translation Fix
+description: Report untranslated English text or improve translations in any of DiscForge's 26 supported languages
+title: "[i18n]: "
+labels: ["localization"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Found text that stays in English or reads awkwardly in your language? Let us know where it appears and how it should be translated.
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: App Language
+      options:
+        - German (Deutsch)
+        - French (Français)
+        - Spanish (Español)
+        - Portuguese (Português)
+        - Italian (Italiano)
+        - Dutch (Nederlands)
+        - Polish (Polski)
+        - Czech (Čeština)
+        - Swedish (Svenska)
+        - Finnish (Suomi)
+        - Greek (Ελληνικά)
+        - Turkish (Türkçe)
+        - Russian (Русский)
+        - Ukrainian (Українська)
+        - Arabic (العربية)
+        - Hindi (हिन्दी)
+        - Indonesian (Bahasa Indonesia)
+        - Malay (Bahasa Melayu)
+        - Filipino / Tagalog
+        - Vietnamese (Tiếng Việt)
+        - Thai (ไทย)
+        - Japanese (日本語)
+        - Korean (한국어)
+        - Chinese Simplified (简体中文)
+        - Chinese Traditional (繁體中文)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Screen / Tab Location
+      options:
+        - Home
+        - Author (Disc Content / Filesystem / Boot & Output)
+        - Sheet Editor (.CUE / .TOC / .CCD / .MDS)
+        - Explorer
+        - Templates
+        - CDs Converter
+        - Audio CD Ripper
+        - Disk Utilities / Floppy Creator
+        - Settings
+    validations:
+      required: true
+
+  - type: textarea
+    id: untranslated_text
+    attributes:
+      label: Current English or Incorrect Text
+      description: Copy the exact label, button, or description that is untranslated or incorrect.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggested_translation
+    attributes:
+      label: Suggested Translation (Optional)
+      description: Provide the natural translation in your language if available.
+    validations:
+      required: false

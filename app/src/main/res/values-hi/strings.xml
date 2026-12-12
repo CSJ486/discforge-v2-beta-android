@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_author">बनाएं</string>
+    <string name="nav_explorer">एक्सप्लोरर</string>
+    <string name="nav_templates">टेम्पलेट</string>
+    <string name="nav_settings">सेटिंग्स</string>
+</resources>

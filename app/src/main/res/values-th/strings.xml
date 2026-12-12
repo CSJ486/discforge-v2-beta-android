@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">หน้าแรก</string>
+    <string name="nav_author">สร้าง</string>
+    <string name="nav_explorer">ตัวสำรวจ</string>
+    <string name="nav_templates">เทมเพลต</string>
+    <string name="nav_settings">ตั้งค่า</string>
+</resources>

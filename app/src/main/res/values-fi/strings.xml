@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Etusivu</string>
+    <string name="nav_author">Luo</string>
+    <string name="nav_explorer">Selain</string>
+    <string name="nav_templates">Pohjat</string>
+    <string name="nav_settings">Asetukset</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Beranda</string>
+    <string name="nav_author">Buat</string>
+    <string name="nav_explorer">Penjelajah</string>
+    <string name="nav_templates">Templat</string>
+    <string name="nav_settings">Pengaturan</string>
+</resources>

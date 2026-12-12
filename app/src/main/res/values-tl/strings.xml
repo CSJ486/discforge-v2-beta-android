@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_author">Gumawa</string>
+    <string name="nav_explorer">Explorer</string>
+    <string name="nav_templates">Mga Template</string>
+    <string name="nav_settings">Mga Setting</string>
+</resources>

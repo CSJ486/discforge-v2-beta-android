@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_author">Tạo đĩa</string>
+    <string name="nav_explorer">Trình duyệt</string>
+    <string name="nav_templates">Mẫu đĩa</string>
+    <string name="nav_settings">Cài đặt</string>
+</resources>

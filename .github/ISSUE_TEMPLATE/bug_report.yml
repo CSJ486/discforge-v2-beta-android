@@ -1,0 +1,102 @@
+name: Bug Report
+description: Report a bug, crash, UI freeze/lag, or unexpected image output in DiscForge
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue in **DiscForge**. Please fill in the details below so we can reproduce and fix it quickly.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      description: Which screen or tool in DiscForge experienced the issue?
+      options:
+        - Author ISO / Boot & Output
+        - Templates (CD / DVD / Audio CD / HD-DVD / VCD)
+        - Explorer (ISO / UDF / CUE / BIN / NRG / CHD / MDF)
+        - CDs & Optical Image Converter
+        - Audio CD Ripper (Single / Mixed-Mode BIN)
+        - Disk Utilities (Floppy / VHD / Raw IMG)
+        - Settings / Language & Localization
+        - App Startup / Crash / Performance Lag
+    validations:
+      required: true
+
+  - type: dropdown
+    id: format
+    attributes:
+      label: Optical Disc / Container Format
+      description: Select the primary disc or container format involved (if applicable).
+      options:
+        - ISO (.iso - ISO9660 / Joliet / Rock Ridge / UDF)
+        - BIN / CUE (.bin + .cue)
+        - CCD / BIN (.bin + .ccd)
+        - TOC / BIN (.bin + .toc)
+        - Nero Image (.nrg)
+        - Compressed ISO (.cso)
+        - MAME CHD (.chd)
+        - MDF / MDS (.mdf + .mds)
+        - Raw Optical IMG (.img)
+        - Mixed Audio + Data CD / Enhanced CD-Extra
+        - VCD / SVCD / DVD / HD-DVD / Blu-ray
+        - Not applicable
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clearly describe the bug and what you expected to happen instead.
+      placeholder: Example - Converting a multi-track .cue/.bin to .chd froze at 60% or produced missing audio tracks...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Step-by-step instructions to trigger the issue.
+      value: |
+        1. Open DiscForge and go to '...'
+        2. Select template / open image '...'
+        3. Tap '...'
+        4. Observe error / crash / wrong output
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App Version
+      placeholder: e.g., 1.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: device_android
+    attributes:
+      label: Device & Android Version
+      placeholder: e.g., Pixel 8 / Samsung Galaxy S23, Android 14
+    validations:
+      required: true
+
+  - type: input
+    id: app_language
+    attributes:
+      label: Selected App Language
+      placeholder: e.g., System Default, English, German, Indonesian, Japanese
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs_or_sheet
+    attributes:
+      label: Screenshots, Error Messages, or Sheet Content
+      description: Paste any error banner text, `.cue`/`.toc`/`.ccd`/`.mds` snippet, or attach screenshots below.
+      render: text
+    validations:
+      required: false

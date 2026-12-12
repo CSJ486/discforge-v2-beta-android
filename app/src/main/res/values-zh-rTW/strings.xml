@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">首頁</string>
+    <string name="nav_author">製作</string>
+    <string name="nav_explorer">瀏覽</string>
+    <string name="nav_templates">範本</string>
+    <string name="nav_settings">設定</string>
+</resources>

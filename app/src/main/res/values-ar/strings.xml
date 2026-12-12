@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_author">إنشاء</string>
+    <string name="nav_explorer">المستكشف</string>
+    <string name="nav_templates">القوالب</string>
+    <string name="nav_settings">الإعدادات</string>
+</resources>

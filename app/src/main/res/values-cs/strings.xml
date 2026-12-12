@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Domů</string>
+    <string name="nav_author">Vytvořit</string>
+    <string name="nav_explorer">Průzkumník</string>
+    <string name="nav_templates">Šablony</string>
+    <string name="nav_settings">Nastavení</string>
+</resources>

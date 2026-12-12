@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Ana Sayfa</string>
+    <string name="nav_author">Oluştur</string>
+    <string name="nav_explorer">Gezgin</string>
+    <string name="nav_templates">Şablonlar</string>
+    <string name="nav_settings">Ayarlar</string>
+</resources>

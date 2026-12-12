@@ -1,0 +1,8 @@
+{
+  "name": "DiscForge v2 (Beta)",
+  "description": "Native offline optical disc authoring and ISO/UDF image creator with Beta.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

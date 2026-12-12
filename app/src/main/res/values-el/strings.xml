@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Αρχική</string>
+    <string name="nav_author">Δημιουργία</string>
+    <string name="nav_explorer">Εξερεύνηση</string>
+    <string name="nav_templates">Πρότυπα</string>
+    <string name="nav_settings">Ρυθμίσεις</string>
+</resources>

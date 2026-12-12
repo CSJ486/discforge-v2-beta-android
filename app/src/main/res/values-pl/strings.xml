@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Start</string>
+    <string name="nav_author">Twórz</string>
+    <string name="nav_explorer">Eksplorator</string>
+    <string name="nav_templates">Szablony</string>
+    <string name="nav_settings">Ustawienia</string>
+</resources>

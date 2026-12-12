@@ -1,0 +1,68 @@
+name: Disc Format Compatibility Issue
+description: Report a parsing, ripping, or conversion issue with a specific disc image, CUE/TOC/CCD/MDS sheet, or mixed-mode CD
+title: "[Format]: "
+labels: ["format-compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template when a specific disc image, mixed-mode track layout, or descriptor sheet fails to open, inspect, convert, or rip properly.
+
+  - type: dropdown
+    id: source_format
+    attributes:
+      label: Source Disc Format
+      options:
+        - Single .ISO (ISO9660 / Joliet / Rock Ridge / UDF)
+        - Single BIN + CUE
+        - Multi-BIN + CUE (Mixed Audio/Data or multi-track CD-DA)
+        - CloneCD (.ccd + .img/.bin + .sub)
+        - cdrdao (.toc + .bin)
+        - Alcohol 120% (.mdf + .mds)
+        - Nero Burning ROM (.nrg)
+        - Compressed ISO (.cso)
+        - MAME CHD (.chd)
+        - Raw Optical (.img)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: track_layout
+    attributes:
+      label: Track / Session Layout
+      options:
+        - Single Data Track (Mode 1 or Mode 2)
+        - Pure Audio CD (CD-DA, 1 or more audio tracks)
+        - Mixed-Mode CD (Track 1 Data + Track 2..N Audio)
+        - Enhanced Audio CD (CD-Extra / Session 1 Audio + Session 2 Data)
+        - Video CD / Super Video CD (VCD 2.0 / SVCD)
+        - Bootable CD / DVD (El Torito)
+        - DVD-Video / HD-DVD / Blu-ray
+        - Unknown
+    validations:
+      required: true
+
+  - type: input
+    id: target_format
+    attributes:
+      label: Target Output / Action
+      placeholder: e.g., Open in Explorer, Rip Audio to FLAC, Convert to ISO9660 + Joliet, Export to .CHD
+    validations:
+      required: true
+
+  - type: textarea
+    id: sheet_text
+    attributes:
+      label: Descriptor Sheet Content (.cue / .toc / .ccd / .mds)
+      description: If applicable, paste the text of the `.cue`, `.toc`, `.ccd`, or `.mds` file (or track table summary).
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: expected_vs_actual
+    attributes:
+      label: Actual Result vs. Expected Result
+      description: Explain which tracks, filenames, audio playback, or filesystem entries differed from expected.
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge v2 (Beta)</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_author">Author</string>
+    <string name="nav_explorer">Explorer</string>
+    <string name="nav_templates">Templates</string>
+    <string name="nav_settings">Settings</string>
+</resources>

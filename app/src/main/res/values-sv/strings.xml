@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Hem</string>
+    <string name="nav_author">Skapa</string>
+    <string name="nav_explorer">Utforskare</string>
+    <string name="nav_templates">Mallar</string>
+    <string name="nav_settings">Inställningar</string>
+</resources>

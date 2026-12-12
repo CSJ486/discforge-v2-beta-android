@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">DiscForge</string>
+    <string name="nav_home">Utama</string>
+    <string name="nav_author">Cipta</string>
+    <string name="nav_explorer">Peneroka</string>
+    <string name="nav_templates">Templat</string>
+    <string name="nav_settings">Tetapan</string>
+</resources>
