@@ -4,7 +4,7 @@ iOS Version is now Available (Now on Beta)
 
 ---
 
-# DiscForge — Native Android Optical Disc Authoring & ISO/UDF Creator
+# **BETA** DiscForge **(V2)** — Native Android Optical Disc Authoring & ISO/UDF Creator
 
 **DiscForge** is an offline-first native Android optical disc authoring tool built with Kotlin, Jetpack Compose (Material 3), Coroutines/Flow, and Android Storage Access Framework (SAF).
 
