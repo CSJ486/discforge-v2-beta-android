@@ -505,7 +505,7 @@ data class AppStrings(
     val dashCapacityCalcTitle: String = "Calculator Capacity",
     val dashCapacityCalcSub: String = "Disc size, tracks & overhead",
     val dashV2BetaTitle: String = "DiscForge v2 (Beta)",
-    val dashV2BetaSub: String = "Beta: ISO Diff, Split & Manifest",
+    val dashV2BetaSub: String = "Diff, Split, Manifest, Patch & Scan",
 
     // DiscUsageIndicator & DiscDetailsDashboard
     val targetMedia: String,

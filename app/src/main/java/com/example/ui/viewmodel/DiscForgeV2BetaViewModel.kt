@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.engine.CapacityCalculator
+import com.example.engine.DiscForgeV2BetaAdvancedEngine
 import com.example.engine.DiscForgeV2BetaEngine
 import com.example.engine.IsoImageReader
 import com.example.model.DiscForgeV2BetaTab
@@ -14,7 +15,10 @@ import com.example.model.DiscManifestFormat
 import com.example.model.DiscManifestReport
 import com.example.model.DiscRejoinReport
 import com.example.model.DiscSplitReport
+import com.example.model.IsoHeaderFields
+import com.example.model.IsoHeaderPatchReport
 import com.example.model.SplitVolumePreset
+import com.example.model.SurfaceScanReport
 import com.example.storage.SafDocumentHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +64,16 @@ data class DiscForgeV2BetaUiState(
     val manifestComputeSha256: Boolean = true,
     val manifestFormat: DiscManifestFormat = DiscManifestFormat.SFV,
     val manifestReport: DiscManifestReport? = null,
-    val manifestPreviewText: String = ""
+    val manifestPreviewText: String = "",
+
+    // Tab 4: ISO 9660 / Joliet Header Patcher
+    val patchSourceFile: V2PickedFile? = null,
+    val patchFields: IsoHeaderFields? = null,
+    val patchReport: IsoHeaderPatchReport? = null,
+
+    // Tab 5: Optical Surface Integrity & Hash Scanner
+    val scanSourceFile: V2PickedFile? = null,
+    val scanReport: SurfaceScanReport? = null
 )
 
 class DiscForgeV2BetaViewModel(application: Application) : AndroidViewModel(application) {
@@ -525,6 +538,227 @@ class DiscForgeV2BetaViewModel(application: Application) : AndroidViewModel(appl
                 _uiState.update {
                     it.copy(
                         statusMessage = "Saved ${state.manifestFormat.label} (${CapacityCalculator.formatBytes(text.length.toLong())})",
+                        isErrorStatus = false
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(statusMessage = "Export failed: ${e.localizedMessage}", isErrorStatus = true)
+                }
+            }
+        }
+    }
+
+    // ---------------- Tab 4: ISO 9660 / Joliet Volume Header Patcher ----------------
+
+    fun pickPatchSource(uri: Uri) {
+        if (_uiState.value.isBusy) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    progress = 0.25f,
+                    stageMessage = "Reading ISO 9660 Primary Volume Descriptor...",
+                    statusMessage = null,
+                    isErrorStatus = false
+                )
+            }
+            try {
+                val file = resolveSafFile(uri)
+                val fields = withContext(Dispatchers.IO) {
+                    val ins = appContext.contentResolver.openInputStream(uri)
+                        ?: throw IOException("Cannot open ISO image ${file.name}")
+                    ins.use { stream ->
+                        DiscForgeV2BetaAdvancedEngine.readIsoHeaderFields(stream, file.name, file.sizeBytes)
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        progress = 1f,
+                        stageMessage = "",
+                        patchSourceFile = file,
+                        patchFields = fields,
+                        patchReport = null,
+                        statusMessage = if (fields.hasJolietDescriptor) {
+                            "Loaded ISO 9660 PVD (LBA ${fields.pvdSectorIndex}) + Joliet SVD (LBA ${fields.jolietSvdSectorIndex})"
+                        } else {
+                            "Loaded ISO 9660 PVD (LBA ${fields.pvdSectorIndex})"
+                        },
+                        isErrorStatus = false
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("DiscForgeV2BetaVM", "Read ISO header failed", e)
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        progress = 0f,
+                        stageMessage = "",
+                        patchSourceFile = null,
+                        patchFields = null,
+                        patchReport = null,
+                        statusMessage = e.localizedMessage ?: "Unsupported disc image for header patching",
+                        isErrorStatus = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun updatePatchFields(transform: (IsoHeaderFields) -> IsoHeaderFields) {
+        _uiState.update { cur ->
+            val current = cur.patchFields ?: return@update cur
+            cur.copy(patchFields = transform(current))
+        }
+    }
+
+    fun savePatchedIsoToUri(destUri: Uri, outputFilename: String) {
+        val state = _uiState.value
+        val src = state.patchSourceFile ?: return
+        val fields = state.patchFields ?: return
+        if (state.isBusy) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    progress = 0.02f,
+                    stageMessage = "Patching ISO volume headers...",
+                    statusMessage = null,
+                    isErrorStatus = false
+                )
+            }
+            try {
+                val report = withContext(Dispatchers.IO) {
+                    val ins = appContext.contentResolver.openInputStream(src.uri)
+                        ?: throw IOException("Cannot read source ISO ${src.name}")
+                    val out = appContext.contentResolver.openOutputStream(destUri, "wt")
+                        ?: throw IOException("Cannot write patched ISO")
+                    ins.use { input ->
+                        out.use { output ->
+                            DiscForgeV2BetaAdvancedEngine.patchIsoHeaderStream(
+                                inputStream = input,
+                                totalBytes = src.sizeBytes,
+                                outputStream = output,
+                                outputFilename = outputFilename,
+                                fields = fields
+                            ) { frac, stage ->
+                                _uiState.update { cur -> cur.copy(progress = frac, stageMessage = stage) }
+                            }
+                        }
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        progress = 1f,
+                        stageMessage = "",
+                        patchReport = report,
+                        statusMessage = "Patched ISO saved as $outputFilename (${CapacityCalculator.formatBytes(report.totalBytes)})",
+                        isErrorStatus = false
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("DiscForgeV2BetaVM", "Patch ISO failed", e)
+                SafDocumentHelper.deleteDocumentSilently(appContext, destUri)
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        progress = 0f,
+                        stageMessage = "",
+                        statusMessage = "Header patch failed: ${e.localizedMessage}",
+                        isErrorStatus = true
+                    )
+                }
+            }
+        }
+    }
+
+    // ---------------- Tab 5: Optical Surface Integrity & Hash Scanner ----------------
+
+    fun pickScanSource(uri: Uri) {
+        viewModelScope.launch {
+            val file = resolveSafFile(uri)
+            _uiState.update {
+                it.copy(
+                    scanSourceFile = file,
+                    scanReport = null,
+                    statusMessage = "Ready to scan ${file.name} (${CapacityCalculator.formatBytes(file.sizeBytes)})",
+                    isErrorStatus = false
+                )
+            }
+        }
+    }
+
+    fun runSurfaceScan() {
+        val state = _uiState.value
+        val src = state.scanSourceFile ?: return
+        if (state.isBusy) return
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    progress = 0.02f,
+                    stageMessage = "Starting full optical surface scan...",
+                    statusMessage = null,
+                    isErrorStatus = false
+                )
+            }
+            try {
+                val report = withContext(Dispatchers.IO) {
+                    val ins = appContext.contentResolver.openInputStream(src.uri)
+                        ?: throw IOException("Cannot read image ${src.name}")
+                    ins.use { stream ->
+                        DiscForgeV2BetaAdvancedEngine.scanOpticalSurface(
+                            inputStream = stream,
+                            totalBytes = src.sizeBytes,
+                            filename = src.name
+                        ) { frac, stage ->
+                            _uiState.update { cur -> cur.copy(progress = frac, stageMessage = stage) }
+                        }
+                    }
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        progress = 1f,
+                        stageMessage = "",
+                        scanReport = report,
+                        statusMessage = "Scanned ${report.totalSectors} sectors in ${report.elapsedMs} ms • CRC-32 ${report.crc32Hex}",
+                        isErrorStatus = false
+                    )
+                }
+            } catch (e: Exception) {
+                Log.e("DiscForgeV2BetaVM", "Surface scan failed", e)
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        progress = 0f,
+                        stageMessage = "",
+                        statusMessage = "Surface scan failed: ${e.localizedMessage}",
+                        isErrorStatus = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun exportSurfaceScanReportToUri(destUri: Uri) {
+        val report = _uiState.value.scanReport ?: return
+        viewModelScope.launch {
+            try {
+                val text = DiscForgeV2BetaAdvancedEngine.formatSurfaceScanReportText(report)
+                withContext(Dispatchers.IO) {
+                    appContext.contentResolver.openOutputStream(destUri, "wt")?.use { os ->
+                        os.write(text.toByteArray(StandardCharsets.UTF_8))
+                        os.flush()
+                    } ?: throw IOException("Cannot open destination URI")
+                }
+                _uiState.update {
+                    it.copy(
+                        statusMessage = "Saved surface verification report (${CapacityCalculator.formatBytes(text.length.toLong())})",
                         isErrorStatus = false
                     )
                 }

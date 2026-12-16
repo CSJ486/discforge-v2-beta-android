@@ -218,7 +218,7 @@ fun SettingsScreen(
             }
         }
 
-        // DiscForge v2 (Beta) Channel Program Card
+        // DiscForge v2 (Beta) Lab Card (Always Active in Beta Release)
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
             shape = RoundedCornerShape(16.dp),
@@ -231,72 +231,51 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Science,
+                        contentDescription = "DiscForge v2 Beta Lab",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("DiscForge v2 Beta Lab", style = MaterialTheme.typography.titleSmall)
+                            Surface(
+                                color = LaserWarning.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Text(
+                                    text = "BETA • ACTIVE",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LaserWarning,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            "Always active in this Beta release — ISO Diff, Multi-Volume Split & Join, Archival Manifests, ISO Header Patcher, and Surface Integrity Scanner.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                FilledTonalButton(
+                    onClick = onOpenV2BetaLab,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .clickable {
-                            onUpdateSettings { it.copy(betaV2FeaturesEnabled = !settings.betaV2FeaturesEnabled) }
-                        },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .heightIn(min = 48.dp)
+                        .testTag("settings_open_v2_beta_button")
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Science,
-                            contentDescription = "DiscForge v2 Beta Program",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text("DiscForge v2 Beta Lab", style = MaterialTheme.typography.titleSmall)
-                                Surface(
-                                    color = LaserWarning.copy(alpha = 0.22f),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Text(
-                                        text = "BETA",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = LaserWarning,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                "Enable preview v2 tools (ISO Diff, Multi-Volume Splitter/Rejoiner, and Archival Manifests) on the Dashboard.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                    Icon(Icons.Filled.Science, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Switch(
-                        checked = settings.betaV2FeaturesEnabled,
-                        onCheckedChange = { checked ->
-                            onUpdateSettings { it.copy(betaV2FeaturesEnabled = checked) }
-                        },
-                        modifier = Modifier.testTag("settings_v2_beta_switch")
-                    )
-                }
-                if (settings.betaV2FeaturesEnabled) {
-                    FilledTonalButton(
-                        onClick = onOpenV2BetaLab,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("settings_open_v2_beta_button")
-                    ) {
-                        Icon(Icons.Filled.Science, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Open DiscForge v2 (Beta) Lab")
-                    }
+                    Text("Open DiscForge v2 (Beta) Lab")
                 }
             }
         }
@@ -595,6 +574,8 @@ fun AboutScreen(
         Triple("ISO / Disc Image Compare (Diff) [v2 Beta]", "Beta Preview", false),
         Triple("Multi-Volume Splitter & Rejoiner [v2 Beta]", "Beta Preview", false),
         Triple("Archival Manifests (SFV/SHA-256/JSON/CSV) [v2 Beta]", "Beta Preview", false),
+        Triple("ISO 9660 / Joliet Volume Header Patcher [v2 Beta]", "Beta Preview", false),
+        Triple("Surface Integrity & Redump Hash Scanner [v2 Beta]", "Beta Preview", false),
         Triple("VCD 2.0 Archive + INFO/ENTRIES Authoring", "Folder Layout + Control Data", false),
         Triple("DVD-Video (VIDEO_TS / AUDIO_TS Bridge)", "Folder Template (Import IFO/VOB)", false),
         Triple("Direct Hardware Optical Burner Drive", "Not Supported on Android API", false)

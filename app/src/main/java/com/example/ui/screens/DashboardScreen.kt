@@ -56,19 +56,17 @@ fun DashboardScreen(
 ) {
     val strings = LocalAppStrings.current
     val actions = buildList {
-        if (betaV2FeaturesEnabled) {
-            add(
-                DashboardAction(
-                    title = strings.dashV2BetaTitle,
-                    subtitle = strings.dashV2BetaSub,
-                    icon = Icons.Filled.Science,
-                    testTag = "dash_v2_beta_lab",
-                    isBeta = true
-                ) {
-                    onNavigate(AppDestination.V2_BETA_LAB)
-                }
-            )
-        }
+        add(
+            DashboardAction(
+                title = strings.dashV2BetaTitle,
+                subtitle = strings.dashV2BetaSub,
+                icon = Icons.Filled.Science,
+                testTag = "dash_v2_beta_lab",
+                isBeta = true
+            ) {
+                onNavigate(AppDestination.V2_BETA_LAB)
+            }
+        )
         add(
             DashboardAction(strings.dashNewDiscTitle, strings.dashNewDiscSub, Icons.Filled.CreateNewFolder, "dash_new_disc") {
                 onNewDiscImage()
@@ -248,15 +246,13 @@ fun DashboardScreen(
                             Spacer(Modifier.width(6.dp))
                             Text(strings.openWorkspace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        if (betaV2FeaturesEnabled) {
-                            FilledTonalButton(
-                                onClick = { onNavigate(AppDestination.V2_BETA_LAB) },
-                                modifier = Modifier.testTag("hero_open_v2_beta_button")
-                            ) {
-                                Icon(Icons.Filled.Science, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("v2 Beta", maxLines = 1)
-                            }
+                        FilledTonalButton(
+                            onClick = { onNavigate(AppDestination.V2_BETA_LAB) },
+                            modifier = Modifier.testTag("hero_open_v2_beta_button")
+                        ) {
+                            Icon(Icons.Filled.Science, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("v2 Beta", maxLines = 1)
                         }
                     }
                 }

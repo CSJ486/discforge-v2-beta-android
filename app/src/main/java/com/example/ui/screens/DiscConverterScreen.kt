@@ -47,11 +47,15 @@ import com.example.model.DiscConvertFormat
 import com.example.model.Iso9660Level
 import com.example.model.ParsedCueOrCcdSheet
 import com.example.model.UdfRevision
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Bolt
 import com.example.ui.theme.LocalContentBarPadding
+import com.example.ui.viewmodel.BinCueToolsUiState
+import com.example.ui.viewmodel.ConverterScreenTab
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun DiscConverterScreen(
     sourceFilename: String?,
@@ -65,6 +69,25 @@ fun DiscConverterScreen(
     conversionProgress: Float,
     statusMessage: String?,
     hasLastOutputToInspect: Boolean = false,
+    binCueState: BinCueToolsUiState = BinCueToolsUiState(),
+    onSelectConverterTab: (ConverterScreenTab) -> Unit = {},
+    onPickMergeCue: () -> Unit = {},
+    onPickMergeBins: () -> Unit = {},
+    onAutoMatchMergeFolder: () -> Unit = {},
+    onUpdateMergeOutputName: (String) -> Unit = {},
+    onMoveStandaloneBin: (Int, Int) -> Unit = { _, _ -> },
+    onCycleStandaloneBinMode: (Int) -> Unit = {},
+    onRemoveStandaloneBin: (Int) -> Unit = {},
+    onClearMergeWorkspace: () -> Unit = {},
+    onStartMultiBinMerge: () -> Unit = {},
+    onCancelMultiBinMerge: () -> Unit = {},
+    onSaveMergedCue: () -> Unit = {},
+    onGenerateCueFromBinary: () -> Unit = {},
+    onLoadCueForRepair: () -> Unit = {},
+    onUpdateCueToolText: (String) -> Unit = {},
+    onUpdateCueToolOverrideBinName: (String) -> Unit = {},
+    onApplyCuePathRepair: () -> Unit = {},
+    onSaveCueTool: () -> Unit = {},
     onPickSourceImage: () -> Unit,
     onPickDescriptorSheet: () -> Unit,
     onClearDescriptorSheet: () -> Unit,
@@ -159,6 +182,138 @@ fun DiscConverterScreen(
                 }
             }
         }
+
+        // Converter Tool Mode Tabs
+        val tabs = ConverterScreenTab.entries
+        PrimaryTabRow(
+            selectedTabIndex = tabs.indexOf(binCueState.activeTab).coerceAtLeast(0),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .testTag("converter_mode_tabs")
+        ) {
+            tabs.forEach { tab ->
+                Tab(
+                    selected = binCueState.activeTab == tab,
+                    onClick = { onSelectConverterTab(tab) },
+                    modifier = Modifier.testTag("converter_tab_${tab.name.lowercase(Locale.US)}"),
+                    text = {
+                        Text(
+                            tab.label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (binCueState.activeTab == tab) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                )
+            }
+        }
+
+        when (binCueState.activeTab) {
+            ConverterScreenTab.MULTI_BIN_MERGE -> {
+                MultiBinMergeTabContent(
+                    state = binCueState,
+                    onPickMergeCue = onPickMergeCue,
+                    onPickMergeBins = onPickMergeBins,
+                    onAutoMatchFolder = onAutoMatchMergeFolder,
+                    onUpdateOutputBaseName = onUpdateMergeOutputName,
+                    onMoveStandaloneBin = onMoveStandaloneBin,
+                    onCycleStandaloneBinMode = onCycleStandaloneBinMode,
+                    onRemoveStandaloneBin = onRemoveStandaloneBin,
+                    onClearWorkspace = onClearMergeWorkspace,
+                    onStartMerge = onStartMultiBinMerge,
+                    onCancelMerge = onCancelMultiBinMerge,
+                    onSaveMergedCue = onSaveMergedCue
+                )
+            }
+            ConverterScreenTab.CUE_TOOLS -> {
+                CueToolsTabContent(
+                    state = binCueState,
+                    onGenerateCueFromBinary = onGenerateCueFromBinary,
+                    onLoadCueForRepair = onLoadCueForRepair,
+                    onUpdateCueText = onUpdateCueToolText,
+                    onUpdateOverrideBinName = onUpdateCueToolOverrideBinName,
+                    onApplyPathRepair = onApplyCuePathRepair,
+                    onSaveCue = onSaveCueTool
+                )
+            }
+            ConverterScreenTab.CONVERT -> {
+                // Quick Presets Strip
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Filled.Bolt,
+                        contentDescription = "Quick presets",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    AssistChip(
+                        onClick = {
+                            activeCategory = ConvertFormatCategory.CONTAINER_RAW
+                            targetFormat = DiscConvertFormat.BIN_CUE
+                            onUpdateOptions {
+                                it.copy(
+                                    sectorOverride = ConverterSectorOverride.MODE_2_XA,
+                                    verifyChecksums = true
+                                )
+                            }
+                        },
+                        enabled = !isConverting,
+                        label = { Text("PS1 / Retro BIN+CUE") },
+                        modifier = Modifier.testTag("converter_preset_ps1_bin_cue")
+                    )
+                    AssistChip(
+                        onClick = {
+                            activeCategory = ConvertFormatCategory.CONTAINER_RAW
+                            targetFormat = DiscConvertFormat.CHD
+                            onUpdateOptions {
+                                it.copy(
+                                    chdOutputMode = ChdOutputMode.V4_ZLIB,
+                                    chdZlibLevel = 6
+                                )
+                            }
+                        },
+                        enabled = !isConverting,
+                        label = { Text("Emulator CHD") },
+                        modifier = Modifier.testTag("converter_preset_chd")
+                    )
+                    AssistChip(
+                        onClick = {
+                            activeCategory = ConvertFormatCategory.CONTAINER_RAW
+                            targetFormat = DiscConvertFormat.CSO
+                            onUpdateOptions { it.copy(csoZlibLevel = 6) }
+                        },
+                        enabled = !isConverting,
+                        label = { Text("PSP CSO") },
+                        modifier = Modifier.testTag("converter_preset_cso")
+                    )
+                    AssistChip(
+                        onClick = {
+                            activeCategory = ConvertFormatCategory.FILESYSTEM
+                            targetFormat = DiscConvertFormat.ISO_9660_JOLIET
+                            onUpdateOptions { it.copy(isoLevel = Iso9660Level.LEVEL_3) }
+                        },
+                        enabled = !isConverting,
+                        label = { Text("PC ISO+Joliet") },
+                        modifier = Modifier.testTag("converter_preset_pc_iso")
+                    )
+                    AssistChip(
+                        onClick = {
+                            activeCategory = ConvertFormatCategory.FILESYSTEM
+                            targetFormat = DiscConvertFormat.UDF
+                            onUpdateOptions { it.copy(udfRevision = UdfRevision.REV_2_50) }
+                        },
+                        enabled = !isConverting,
+                        label = { Text("Large >4GB UDF") },
+                        modifier = Modifier.testTag("converter_preset_udf")
+                    )
+                }
 
         // 1. Source Disc Image Card
         Card(
@@ -1256,6 +1411,8 @@ fun DiscConverterScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+            }
         }
     }
 }

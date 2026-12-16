@@ -51,7 +51,13 @@ fun DiscForgeV2BetaScreen(
     onToggleManifestSha256: (Boolean) -> Unit,
     onGenerateManifest: () -> Unit,
     onSelectManifestFormat: (DiscManifestFormat) -> Unit,
-    onExportManifest: () -> Unit
+    onExportManifest: () -> Unit,
+    onPickPatchSource: () -> Unit = {},
+    onUpdatePatchFields: ((IsoHeaderFields) -> IsoHeaderFields) -> Unit = {},
+    onSavePatchedIso: () -> Unit = {},
+    onPickScanSource: () -> Unit = {},
+    onRunSurfaceScan: () -> Unit = {},
+    onExportSurfaceReport: () -> Unit = {}
 ) {
     val barPadding = LocalContentBarPadding.current
     var diffFilterMode by remember { mutableStateOf(0) } // 0 = All, 1 = Differences only, 2 = Identical
@@ -132,7 +138,7 @@ fun DiscForgeV2BetaScreen(
                         }
                     }
                     Text(
-                        text = "Preview next-generation DiscForge v2 capabilities locally on-device: optical disc image comparison (ISO Diff), FAT32/media multi-volume splitter & rejoiner, and archival SFV/SHA-256/JSON/CSV manifest generation.",
+                        text = "Preview next-generation DiscForge v2 capabilities locally on-device: ISO Diff, Multi-Volume Split & Join, Archival Manifests, ISO 9660/Joliet Header Patcher, and Optical Surface & Redump Hash Scanner.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f)
                     )
@@ -140,10 +146,11 @@ fun DiscForgeV2BetaScreen(
             }
         }
 
-        // Tab Switcher
+        // Scrollable 5-Tab Switcher
         item {
-            PrimaryTabRow(
+            PrimaryScrollableTabRow(
                 selectedTabIndex = DiscForgeV2BetaTab.entries.indexOf(uiState.activeTab),
+                edgePadding = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 DiscForgeV2BetaTab.entries.forEach { tab ->
@@ -865,6 +872,24 @@ fun DiscForgeV2BetaScreen(
                         }
                     }
                 }
+            }
+
+            DiscForgeV2BetaTab.HEADER_PATCHER -> {
+                headerPatcherTabItems(
+                    uiState = uiState,
+                    onPickPatchSource = onPickPatchSource,
+                    onUpdatePatchFields = onUpdatePatchFields,
+                    onSavePatchedIso = onSavePatchedIso
+                )
+            }
+
+            DiscForgeV2BetaTab.SURFACE_SCAN -> {
+                surfaceScanTabItems(
+                    uiState = uiState,
+                    onPickScanSource = onPickScanSource,
+                    onRunSurfaceScan = onRunSurfaceScan,
+                    onExportSurfaceReport = onExportSurfaceReport
+                )
             }
         }
     }

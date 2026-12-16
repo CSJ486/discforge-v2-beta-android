@@ -4123,6 +4123,233 @@ class DiscEngineFormatTests {
         assertTrue(jsonOut.contains("\"generator\": \"DiscForge v2 (Beta)\""))
         assertTrue(csvOut.startsWith("path,type,size_bytes,extent_lba,crc32,sha256"))
     }
+
+    @Test
+    fun `discforge v2 beta advanced engine patches iso9660 plus joliet headers non-destructively and scans optical surface hashes`() = runBlocking {
+        val (root, payloads) = buildSampleTree()
+        val writer = DiscImageWriterEngine(ContentStreamResolver(null))
+        val reader = IsoImageReader()
+
+        val origIso = File(tempFolder.root, "orig_header.iso")
+        FileOutputStream(origIso).use { os ->
+            writer.writeImage(
+                root = root,
+                fsConfig = FileSystemConfig(preset = FileSystemPreset.ISO_9660_JOLIET),
+                capacityConfig = DiscCapacityConfig(),
+                metadata = DiscMetadata(
+                    volumeLabel = "ORIG_LABEL",
+                    publisherId = "OLD_PUB",
+                    applicationId = "OLD_APP"
+                ),
+                bootConfig = BootConfig(),
+                outputStream = os
+            ).toList()
+        }
+
+        val initialFields = origIso.inputStream().use { ins ->
+            DiscForgeV2BetaAdvancedEngine.readIsoHeaderFields(ins, origIso.name, origIso.length())
+        }
+        assertEquals(16L, initialFields.pvdSectorIndex)
+        assertTrue(initialFields.hasJolietDescriptor)
+        assertEquals("ORIG_LABEL", initialFields.volumeLabel)
+        assertEquals("OLD_PUB", initialFields.publisherId)
+
+        val patchedIso = File(tempFolder.root, "patched_header.iso")
+        val updatedFields = initialFields.copy(
+            volumeLabel = "V2_BETA_DISC",
+            publisherId = "CSJArchive Studio",
+            applicationId = "DiscForge v2 Beta"
+        )
+        val patchReport = origIso.inputStream().use { ins ->
+            FileOutputStream(patchedIso).use { os ->
+                DiscForgeV2BetaAdvancedEngine.patchIsoHeaderStream(
+                    inputStream = ins,
+                    totalBytes = origIso.length(),
+                    outputStream = os,
+                    outputFilename = patchedIso.name,
+                    fields = updatedFields
+                )
+            }
+        }
+        assertEquals(origIso.length(), patchReport.totalBytes)
+        assertEquals(16L, patchReport.patchedPvdSector)
+        assertNotNull(patchReport.patchedJolietSector)
+        assertEquals(64, patchReport.outputSha256Hex.length)
+
+        val verifiedFields = patchedIso.inputStream().use { ins ->
+            DiscForgeV2BetaAdvancedEngine.readIsoHeaderFields(ins, patchedIso.name, patchedIso.length())
+        }
+        assertEquals("V2_BETA_DISC", verifiedFields.volumeLabel)
+        assertEquals("CSJArchive Studio", verifiedFields.publisherId)
+        assertEquals("DiscForge v2 Beta", verifiedFields.applicationId)
+
+        // Confirm filesystem integrity & file payloads remain 100% intact after header patch
+        reader.openLocalFile(patchedIso).use { src ->
+            val inspected = reader.inspectImage(src, patchedIso.name, "")
+            assertTrue(inspected.integrity.isValid)
+            assertEquals("V2_BETA_DISC", inspected.volumeLabel)
+            val readmeEntry = inspected.entries.first { it.name.equals("README.TXT", ignoreCase = true) }
+            val extracted = ByteArrayOutputStream()
+            reader.extractEntryToStream(src, readmeEntry, extracted)
+            assertArrayEquals(payloads["README.TXT"], extracted.toByteArray())
+        }
+
+        // Surface Integrity & Archival Hash Scanner (with 4 appended trailing zero sectors)
+        val paddedIso = File(tempFolder.root, "padded_scan.iso")
+        paddedIso.writeBytes(patchedIso.readBytes() + ByteArray(4 * 2048))
+        val scanReport = paddedIso.inputStream().use { ins ->
+            DiscForgeV2BetaAdvancedEngine.scanOpticalSurface(
+                inputStream = ins,
+                totalBytes = paddedIso.length(),
+                filename = paddedIso.name
+            )
+        }
+        assertEquals(2048, scanReport.detectedSectorSize)
+        assertEquals(paddedIso.length(), scanReport.totalBytes)
+        assertTrue(scanReport.dataSectors > 0L)
+        assertTrue(scanReport.trailingZeroSectors >= 4L)
+        assertEquals(64, scanReport.densityBuckets.size)
+        assertEquals(8, scanReport.crc32Hex.length)
+        assertEquals(32, scanReport.md5Hex.length)
+        assertEquals(40, scanReport.sha1Hex.length)
+        assertEquals(64, scanReport.sha256Hex.length)
+
+        val scanText = DiscForgeV2BetaAdvancedEngine.formatSurfaceScanReportText(scanReport)
+        assertTrue(scanText.contains(scanReport.crc32Hex))
+        assertTrue(scanText.contains(scanReport.md5Hex))
+        assertTrue(scanText.contains(scanReport.sha1Hex))
+        assertTrue(scanText.contains(scanReport.sha256Hex))
+    }
+
+    @Test
+    fun `multi-bin to single bin cue merger recalculates msf offsets repairs cue paths and inspects explorer files`() = runBlocking {
+        // 1. Parse multi-BIN Redump-style CUE with 3 FILE blocks (MODE2/2352 + 2 AUDIO tracks with INDEX 00/01 & metadata)
+        val multiCue = """
+            REM GENRE Action
+            CATALOG 0012345678901
+            TITLE "Retro Anthology"
+            PERFORMER "Arcade Studio"
+            FILE "Retro Anthology (Track 1).bin" BINARY
+              TRACK 01 MODE2/2352
+                INDEX 01 00:00:00
+            FILE "Retro Anthology (Track 2).bin" BINARY
+              TRACK 02 AUDIO
+                TITLE "Stage One"
+                FLAGS DCP
+                INDEX 00 00:00:00
+                INDEX 01 00:00:02
+            FILE "Retro Anthology (Track 3).bin" BINARY
+              TRACK 03 AUDIO
+                TITLE "Boss Theme"
+                ISRC USABC2600003
+                INDEX 01 00:00:00
+        """.trimIndent()
+
+        val parsed = BinCueMergeEngine.parseMultiBinCueForMerge(multiCue)
+        assertTrue(parsed.isMultiBin)
+        assertEquals(3, parsed.fileBlocks.size)
+        assertEquals(3, parsed.totalTrackCount)
+        assertEquals("0012345678901", parsed.catalog)
+        assertEquals("Retro Anthology", parsed.discTitle)
+
+        // Track 1: 10 sectors (23520 B), Track 2: 15 sectors (35280 B), Track 3: 5 sectors (11760 B)
+        val bin1 = ByteArray(10 * 2352) { 0x11 }
+        val bin2 = ByteArray(15 * 2352) { 0x22 }
+        val bin3 = ByteArray(5 * 2352) { 0x33 }
+        val rawBins = listOf(bin1, bin2, bin3)
+
+        val inputs = parsed.fileBlocks.mapIndexed { idx, blk ->
+            MergeBinInput(
+                filename = blk.expectedFilename,
+                sizeBytes = rawBins[idx].size.toLong(),
+                tracks = blk.tracks,
+                openStream = { rawBins[idx].inputStream() }
+            )
+        }
+
+        val mergedOut = ByteArrayOutputStream()
+        val report = BinCueMergeEngine.mergeBinsToSingleBinCue(
+            orderedInputs = inputs,
+            outputBinStream = mergedOut,
+            outputBinFilename = "Retro Anthology (Merged).bin",
+            outputCueFilename = "Retro Anthology (Merged).cue",
+            cueHeader = parsed
+        )
+
+        val mergedBytes = mergedOut.toByteArray()
+        assertEquals((10 + 15 + 5) * 2352, mergedBytes.size)
+        assertArrayEquals(bin1 + bin2 + bin3, mergedBytes)
+        assertEquals(3, report.sourceBinCount)
+        assertEquals(3, report.trackCount)
+        assertEquals(30L, report.totalSectors)
+        assertEquals(8, report.crc32Hex.length)
+        assertEquals(40, report.sha1Hex.length)
+
+        // Verify single FILE directive and exact cumulative MSF timestamps:
+        // Track 01 INDEX 01 -> 00:00:00 (LBA 0)
+        // Track 02 INDEX 00 -> 00:00:10 (LBA 10), INDEX 01 -> 00:00:12 (LBA 12)
+        // Track 03 INDEX 01 -> 00:00:25 (LBA 25)
+        val cueLines = report.generatedCueText.lines()
+        assertEquals(1, cueLines.count { it.trim().startsWith("FILE ") })
+        assertTrue(report.generatedCueText.contains("FILE \"Retro Anthology (Merged).bin\" BINARY"))
+        assertTrue(report.generatedCueText.contains("INDEX 01 00:00:00"))
+        assertTrue(report.generatedCueText.contains("INDEX 00 00:00:10"))
+        assertTrue(report.generatedCueText.contains("INDEX 01 00:00:12"))
+        assertTrue(report.generatedCueText.contains("INDEX 01 00:00:25"))
+        assertTrue(report.generatedCueText.contains("FLAGS DCP"))
+        assertTrue(report.generatedCueText.contains("ISRC USABC2600003"))
+        assertTrue(AudioCdEngine.validateCueSheet(report.generatedCueText).isEmpty())
+
+        // 2. Mode auto-detection & CUE path repair
+        val mode2Header = ByteArray(2352).apply {
+            this[0] = 0x00
+            for (i in 1..10) this[i] = 0xFF.toByte()
+            this[11] = 0x00
+            this[15] = 0x02 // MODE2
+        }
+        assertEquals("MODE2/2352", BinCueMergeEngine.detectTrackModeFromHeader(mode2Header, 23520L, true))
+        val generatedCue = BinCueMergeEngine.generateCueForBinaryFile("game.bin", "MODE2/2352")
+        assertTrue(generatedCue.contains("FILE \"game.bin\" BINARY"))
+        assertTrue(generatedCue.contains("TRACK 01 MODE2/2352"))
+
+        val brokenCue = """
+            FILE "C:\Retro\PSX\My Game (Track 1).bin" BINARY
+              TRACK 01 MODE2/2352
+                INDEX 01 00:00:00
+        """.trimIndent()
+        val (repairedCue, fixedCount) = BinCueMergeEngine.repairCueSheetPaths(brokenCue, "MyGame.bin")
+        assertEquals(1, fixedCount)
+        assertTrue(repairedCue.contains("FILE \"MyGame.bin\" BINARY"))
+
+        // 3. Disc Explorer Quick File Inspector (text preview, hex dump, CRC-32/MD5/SHA-256)
+        val (root, payloads) = buildSampleTree()
+        val isoFile = File(tempFolder.root, "explorer_preview_test.iso")
+        val writer = DiscImageWriterEngine(ContentStreamResolver(null))
+        FileOutputStream(isoFile).use { os ->
+            writer.writeImage(
+                root = root,
+                fsConfig = FileSystemConfig(preset = FileSystemPreset.ISO_9660_JOLIET),
+                capacityConfig = DiscCapacityConfig(),
+                metadata = DiscMetadata(volumeLabel = "PREVIEW_TEST"),
+                bootConfig = BootConfig(),
+                outputStream = os
+            ).toList()
+        }
+        val reader = IsoImageReader()
+        reader.openLocalFile(isoFile).use { src ->
+            val inspected = reader.inspectImage(src, isoFile.name, "")
+            val readmeEntry = inspected.entries.first { it.name.equals("README.TXT", ignoreCase = true) }
+            val preview = BinCueMergeEngine.inspectEntryPreview(reader, src, readmeEntry, computeHashes = true)
+            assertTrue(preview.isLikelyText)
+            assertEquals(String(payloads["README.TXT"]!!, Charsets.UTF_8).replace("\r\n", "\n"), preview.textPreview)
+            assertTrue(preview.hexDumpPreview.startsWith("000000"))
+            assertEquals(8, preview.crc32Hex?.length)
+            assertEquals(32, preview.md5Hex?.length)
+            assertEquals(64, preview.sha256Hex?.length)
+        }
+    }
 }
+
+
 
 

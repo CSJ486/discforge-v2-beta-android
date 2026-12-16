@@ -66,6 +66,7 @@ import com.example.ui.theme.ThemeMode
 import com.example.ui.theme.TranslucentBlurAppBarSurface
 import com.example.ui.theme.TranslucentBlurFullscreenOverlay
 import com.example.ui.viewmodel.AppDestination
+import com.example.ui.viewmodel.BinCueToolsViewModel
 import com.example.ui.viewmodel.DiscForgeV2BetaViewModel
 import com.example.ui.viewmodel.DiscForgeViewModel
 
@@ -193,6 +194,10 @@ fun DiscForgeApp(
     val v2BetaViewModel: DiscForgeV2BetaViewModel = viewModel()
     val v2BetaUiState by v2BetaViewModel.uiState.collectAsStateWithLifecycle()
     var pendingV2RejoinFilename by remember { mutableStateOf("rejoined_disc.iso") }
+    var pendingV2PatchedFilename by remember { mutableStateOf("patched_disc.iso") }
+
+    val binCueToolsViewModel: BinCueToolsViewModel = viewModel()
+    val binCueToolsState by binCueToolsViewModel.uiState.collectAsStateWithLifecycle()
 
     val requestNotificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -709,6 +714,88 @@ fun DiscForgeApp(
         if (uri != null) v2BetaViewModel.exportManifestToUri(uri)
     }
 
+    val v2PatchPickSourceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) v2BetaViewModel.pickPatchSource(uri)
+    }
+
+    val v2PatchSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destUri ->
+        if (destUri != null) {
+            val resolvedName = SafDocumentHelper.resolveDisplayName(context, destUri)
+                ?.takeIf { it.isNotBlank() }
+                ?: pendingV2PatchedFilename
+            v2BetaViewModel.savePatchedIsoToUri(destUri, resolvedName)
+        }
+    }
+
+    val v2ScanPickSourceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) v2BetaViewModel.pickScanSource(uri)
+    }
+
+    val v2ScanExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) v2BetaViewModel.exportSurfaceScanReportToUri(uri)
+    }
+
+    // Multi-BIN Merge & CUE Tools SAF Launchers
+    val mergeCuePickLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) binCueToolsViewModel.loadMergeCueUri(uri)
+    }
+
+    val mergeBinsPickLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) binCueToolsViewModel.pickMergeBinUris(uris)
+    }
+
+    val mergeFolderTreeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) binCueToolsViewModel.autoMatchMergeFolderTree(treeUri)
+    }
+
+    val mergeSaveCueLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destCueUri ->
+        if (destCueUri != null) binCueToolsViewModel.savePendingMergedCueToUri(destCueUri)
+    }
+
+    val mergeSaveBinLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destBinUri ->
+        if (destBinUri != null) {
+            binCueToolsViewModel.mergeBinsToSafUri(destBinUri) { suggestedCueName, _ ->
+                mergeSaveCueLauncher.launch(suggestedCueName)
+            }
+        }
+    }
+
+    val cueToolGenBinLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) binCueToolsViewModel.generateCueFromBinaryUri(uri)
+    }
+
+    val cueToolLoadCueLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) binCueToolsViewModel.loadCueForRepairUri(uri)
+    }
+
+    val cueToolSaveCueLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destUri ->
+        if (destUri != null) binCueToolsViewModel.saveCueToolToUri(destUri)
+    }
+
     val primaryNavItems = listOf(
         Triple(AppDestination.DASHBOARD, Icons.Filled.Dashboard, strings.navHome),
         Triple(AppDestination.AUTHOR, Icons.Filled.CreateNewFolder, strings.navAuthor),
@@ -948,6 +1035,11 @@ fun DiscForgeApp(
                             extractionMessage = extractionProgress,
                             taskProgress = explorerTaskProgress,
                             audioPreviewState = audioPreviewState,
+                            inspectedEntry = binCueToolsState.inspectedEntry,
+                            inspectedEntryPreview = binCueToolsState.inspectedEntryPreview,
+                            isLoadingEntryPreview = binCueToolsState.isLoadingEntryPreview,
+                            isHashingEntryPreview = binCueToolsState.isHashingEntryPreview,
+                            entryPreviewError = binCueToolsState.entryPreviewError,
                             onOpenIsoClick = { openIsoLauncher.launch(arrayOf("*/*")) },
                             onOpenCueSheetClick = { openCueForExplorerLauncher.launch(arrayOf("*/*")) },
                             onClearImageClick = viewModel::clearExplorerImage,
@@ -1039,6 +1131,17 @@ fun DiscForgeApp(
                                 pendingExtractEntry = entry
                                 extractFileLauncher.launch(entry.name)
                             },
+                            onPreviewFileClick = { entry ->
+                                inspectedImage?.let { img ->
+                                    binCueToolsViewModel.openExplorerFileInspector(img, entry)
+                                }
+                            },
+                            onComputeEntryHashesClick = { entry ->
+                                inspectedImage?.let { img ->
+                                    binCueToolsViewModel.computeInspectedEntryHashes(img, entry)
+                                }
+                            },
+                            onDismissEntryPreview = binCueToolsViewModel::dismissExplorerFileInspector,
                             onEditInWorkspaceClick = {
                                 viewModel.importOpenedIsoToWorkspace {
                                     switchPrimaryTab(AppDestination.AUTHOR)
@@ -1116,6 +1219,39 @@ fun DiscForgeApp(
                             conversionProgress = converterProgress,
                             statusMessage = converterStatus,
                             hasLastOutputToInspect = converterLastOutputUri != null,
+                            binCueState = binCueToolsState,
+                            onSelectConverterTab = binCueToolsViewModel::selectTab,
+                            onPickMergeCue = { mergeCuePickLauncher.launch(arrayOf("*/*")) },
+                            onPickMergeBins = { mergeBinsPickLauncher.launch(arrayOf("*/*")) },
+                            onAutoMatchMergeFolder = { mergeFolderTreeLauncher.launch(null) },
+                            onUpdateMergeOutputName = binCueToolsViewModel::updateMergeOutputBaseName,
+                            onMoveStandaloneBin = binCueToolsViewModel::moveStandaloneBin,
+                            onCycleStandaloneBinMode = binCueToolsViewModel::cycleStandaloneBinMode,
+                            onRemoveStandaloneBin = binCueToolsViewModel::removeStandaloneBin,
+                            onClearMergeWorkspace = binCueToolsViewModel::clearMergeWorkspace,
+                            onStartMultiBinMerge = {
+                                val base = binCueToolsState.mergeOutputBaseName.ifBlank { "merged_disc" }
+                                mergeSaveBinLauncher.launch("$base.bin")
+                            },
+                            onCancelMultiBinMerge = binCueToolsViewModel::cancelActiveMerge,
+                            onSaveMergedCue = {
+                                val cueName = binCueToolsState.lastMergeReport?.mergedBinFilename
+                                    ?.substringBeforeLast('.')
+                                    ?.plus(".cue")
+                                    ?: "${binCueToolsState.mergeOutputBaseName.ifBlank { "merged_disc" }}.cue"
+                                mergeSaveCueLauncher.launch(cueName)
+                            },
+                            onGenerateCueFromBinary = { cueToolGenBinLauncher.launch(arrayOf("*/*")) },
+                            onLoadCueForRepair = { cueToolLoadCueLauncher.launch(arrayOf("*/*")) },
+                            onUpdateCueToolText = binCueToolsViewModel::updateCueToolText,
+                            onUpdateCueToolOverrideBinName = binCueToolsViewModel::updateCueToolOverrideBinName,
+                            onApplyCuePathRepair = binCueToolsViewModel::applyCuePathRepair,
+                            onSaveCueTool = {
+                                val stem = binCueToolsState.cueToolSourceName
+                                    .substringBeforeLast('.')
+                                    .ifBlank { "repaired_disc" }
+                                cueToolSaveCueLauncher.launch("$stem.cue")
+                            },
                             onPickSourceImage = { pickConverterSourceLauncher.launch(arrayOf("*/*")) },
                             onPickDescriptorSheet = { pickConverterDescriptorLauncher.launch(arrayOf("*/*")) },
                             onClearDescriptorSheet = viewModel::clearConverterDescriptor,
@@ -1273,6 +1409,24 @@ fun DiscForgeApp(
                                     .ifBlank { "disc_manifest" }
                                 val ext = v2BetaUiState.manifestFormat.extension
                                 v2ManifestExportLauncher.launch("${stem}_manifest.$ext")
+                            },
+                            onPickPatchSource = { v2PatchPickSourceLauncher.launch(arrayOf("*/*")) },
+                            onUpdatePatchFields = v2BetaViewModel::updatePatchFields,
+                            onSavePatchedIso = {
+                                val stem = (v2BetaUiState.patchSourceFile?.name?.substringBeforeLast('.') ?: "disc")
+                                    .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                    .ifBlank { "disc" }
+                                val suggested = "${stem}_patched.iso"
+                                pendingV2PatchedFilename = suggested
+                                v2PatchSaveLauncher.launch(suggested)
+                            },
+                            onPickScanSource = { v2ScanPickSourceLauncher.launch(arrayOf("*/*")) },
+                            onRunSurfaceScan = v2BetaViewModel::runSurfaceScan,
+                            onExportSurfaceReport = {
+                                val stem = (v2BetaUiState.scanSourceFile?.name?.substringBeforeLast('.') ?: "disc")
+                                    .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                    .ifBlank { "disc" }
+                                v2ScanExportLauncher.launch("${stem}_surface_report.txt")
                             }
                         )
                     }

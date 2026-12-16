@@ -3,7 +3,9 @@ package com.example.model
 enum class DiscForgeV2BetaTab(val label: String) {
     IMAGE_DIFF("ISO Diff"),
     VOLUME_SPLIT("Split & Join"),
-    MANIFEST("Manifest")
+    MANIFEST("Manifest"),
+    HEADER_PATCHER("Header Patch"),
+    SURFACE_SCAN("Surface Scan")
 }
 
 enum class DiscDiffEntryStatus(val label: String) {
@@ -114,3 +116,47 @@ data class DiscManifestReport(
     val entries: List<DiscManifestEntry>,
     val elapsedMs: Long
 )
+
+data class IsoHeaderFields(
+    val sourceFilename: String,
+    val imageSizeBytes: Long,
+    val pvdSectorIndex: Long,
+    val jolietSvdSectorIndex: Long? = null,
+    val volumeLabel: String = "",
+    val systemId: String = "",
+    val volumeSetId: String = "",
+    val publisherId: String = "",
+    val dataPreparerId: String = "",
+    val applicationId: String = ""
+) {
+    val hasJolietDescriptor: Boolean get() = jolietSvdSectorIndex != null
+}
+
+data class IsoHeaderPatchReport(
+    val outputFilename: String,
+    val totalBytes: Long,
+    val patchedPvdSector: Long,
+    val patchedJolietSector: Long?,
+    val newVolumeLabel: String,
+    val outputSha256Hex: String,
+    val elapsedMs: Long
+)
+
+data class SurfaceScanReport(
+    val sourceFilename: String,
+    val totalBytes: Long,
+    val detectedSectorSize: Int,
+    val detectedFormatNote: String,
+    val totalSectors: Long,
+    val dataSectors: Long,
+    val zeroSectors: Long,
+    val trailingZeroSectors: Long,
+    val trailingZeroBytes: Long,
+    val densityBuckets: List<Float>,
+    val crc32Hex: String,
+    val md5Hex: String,
+    val sha1Hex: String,
+    val sha256Hex: String,
+    val elapsedMs: Long
+)
+

@@ -34,12 +34,19 @@ import com.example.model.ImageChecksumResult
 import com.example.model.ImageInspectionResult
 import com.example.model.InspectedAudioTrack
 import com.example.model.InspectedDiscEntry
+import com.example.engine.ExplorerEntryInspection
 import com.example.ui.components.DiscDetailsDashboardCard
+import com.example.ui.components.ExplorerFileInspectorDialog
+import com.example.ui.components.ExplorerSortMode
+import com.example.ui.components.ExplorerStorageBreakdownCard
+import com.example.ui.components.ExplorerTypeFilter
+import com.example.ui.components.matchesExplorerTypeFilter
 import com.example.ui.theme.ApplyWindowBackdropBlur
 import com.example.ui.theme.LaserError
 import com.example.ui.theme.LaserSuccess
 import com.example.ui.theme.LaserWarning
 import com.example.ui.theme.LocalContentBarPadding
+import java.util.Locale
 
 @Composable
 fun IsoExplorerScreen(
@@ -49,6 +56,11 @@ fun IsoExplorerScreen(
     extractionMessage: String?,
     taskProgress: ExplorerTaskProgress? = null,
     audioPreviewState: AudioPreviewState? = null,
+    inspectedEntry: InspectedDiscEntry? = null,
+    inspectedEntryPreview: ExplorerEntryInspection? = null,
+    isLoadingEntryPreview: Boolean = false,
+    isHashingEntryPreview: Boolean = false,
+    entryPreviewError: String? = null,
     onOpenIsoClick: () -> Unit,
     onOpenCueSheetClick: () -> Unit = {},
     onClearImageClick: () -> Unit = {},
@@ -65,6 +77,9 @@ fun IsoExplorerScreen(
     onExtractSelectedClick: (Set<String>) -> Unit = {},
     onExtractZipClick: (String?, Set<String>?) -> Unit = { _, _ -> },
     onExtractFileClick: (InspectedDiscEntry) -> Unit,
+    onPreviewFileClick: (InspectedDiscEntry) -> Unit = {},
+    onComputeEntryHashesClick: (InspectedDiscEntry) -> Unit = {},
+    onDismissEntryPreview: () -> Unit = {},
     onEditInWorkspaceClick: () -> Unit,
     onInspectPropertiesClick: () -> Unit,
     onCancelTask: () -> Unit = {},
@@ -74,6 +89,8 @@ fun IsoExplorerScreen(
     val barPadding = LocalContentBarPadding.current
     var currentPath by remember(inspected?.uriString, inspected?.filename) { mutableStateOf("") }
     var searchQuery by remember(inspected?.uriString, inspected?.filename) { mutableStateOf("") }
+    var sortMode by remember(inspected?.uriString, inspected?.filename) { mutableStateOf(ExplorerSortMode.NAME) }
+    var typeFilter by remember(inspected?.uriString, inspected?.filename) { mutableStateOf(ExplorerTypeFilter.ALL) }
     var selectedRipFormat by remember { mutableStateOf(AudioRipFormat.WAV) }
     var includeM3uPlaylist by remember { mutableStateOf(true) }
     var compressAsZip by remember { mutableStateOf(true) }
@@ -94,6 +111,8 @@ fun IsoExplorerScreen(
     val clearExplorerAndResetLocalState = {
         currentPath = ""
         searchQuery = ""
+        sortMode = ExplorerSortMode.NAME
+        typeFilter = ExplorerTypeFilter.ALL
         trackSelectionMode = false
         selectedTrackNumbers = emptySet()
         entrySelectionMode = false
@@ -101,6 +120,7 @@ fun IsoExplorerScreen(
         expandedBinFileIndices = emptySet()
         isMultiBinGroupExpanded = false
         showCueSheetDialog = false
+        onDismissEntryPreview()
         onClearImageClick()
     }
 
@@ -277,13 +297,44 @@ fun IsoExplorerScreen(
             }
         }
 
-        val visibleEntries = remember(indexedEntries, currentPath, debouncedSearchQuery, inspected == null) {
+        val visibleEntries = remember(
+            indexedEntries,
+            currentPath,
+            debouncedSearchQuery,
+            sortMode,
+            typeFilter,
+            inspected == null
+        ) {
             if (inspected == null) emptyList()
-            else if (debouncedSearchQuery.isNotBlank()) {
-                val q = debouncedSearchQuery.trim()
-                indexedEntries.second.filter { it.name.contains(q, ignoreCase = true) }
-            } else {
-                indexedEntries.first[currentPath].orEmpty()
+            else {
+                val baseList = if (debouncedSearchQuery.isNotBlank()) {
+                    val q = debouncedSearchQuery.trim()
+                    indexedEntries.second.filter { it.name.contains(q, ignoreCase = true) }
+                } else {
+                    indexedEntries.first[currentPath].orEmpty()
+                }
+                val filtered = if (typeFilter == ExplorerTypeFilter.ALL) {
+                    baseList
+                } else {
+                    baseList.filter { matchesExplorerTypeFilter(it, typeFilter) }
+                }
+                when (sortMode) {
+                    ExplorerSortMode.NAME -> filtered
+                    ExplorerSortMode.SIZE_DESC -> filtered.sortedWith(
+                        compareByDescending<InspectedDiscEntry> { it.isDirectory }
+                            .thenByDescending { it.sizeBytes }
+                            .thenBy { it.name.lowercase(Locale.US) }
+                    )
+                    ExplorerSortMode.SIZE_ASC -> filtered.sortedWith(
+                        compareByDescending<InspectedDiscEntry> { it.isDirectory }
+                            .thenBy { it.sizeBytes }
+                            .thenBy { it.name.lowercase(Locale.US) }
+                    )
+                    ExplorerSortMode.LBA -> filtered.sortedWith(
+                        compareBy<InspectedDiscEntry> { it.extentLba }
+                            .thenBy { it.name.lowercase(Locale.US) }
+                    )
+                }
             }
         }
 
@@ -1561,49 +1612,131 @@ fun IsoExplorerScreen(
                     }
                 }
                 if (!inspected.isAudioCd || inspected.entries.isNotEmpty()) {
-                    item(key = "explorer_search_bar") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (currentPath.isNotEmpty()) {
-                                FilledTonalIconButton(
-                                    onClick = { currentPath = currentPath.substringBeforeLast('/', "") },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Filled.ArrowUpward, contentDescription = "Up directory")
+                    if (inspected.entries.isNotEmpty()) {
+                        item(key = "explorer_storage_breakdown") {
+                            ExplorerStorageBreakdownCard(
+                                entries = inspected.entries,
+                                onInspectFile = onPreviewFileClick
+                            )
+                        }
+                    }
+
+                    if (currentPath.isNotEmpty()) {
+                        item(key = "explorer_breadcrumb_bar") {
+                            val segments = currentPath.split('/').filter { it.isNotBlank() }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("explorer_breadcrumb_bar"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AssistChip(
+                                    onClick = { currentPath = "" },
+                                    label = { Text("ROOT") },
+                                    modifier = Modifier.testTag("explorer_breadcrumb_root")
+                                )
+                                var cumulative = ""
+                                segments.forEachIndexed { idx, seg ->
+                                    cumulative = if (cumulative.isEmpty()) seg else "$cumulative/$seg"
+                                    val target = cumulative
+                                    Icon(
+                                        Icons.Filled.ChevronRight,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    AssistChip(
+                                        onClick = { currentPath = target },
+                                        label = {
+                                            Text(
+                                                seg,
+                                                fontWeight = if (idx == segments.lastIndex) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        modifier = Modifier.testTag("explorer_breadcrumb_$idx")
+                                    )
                                 }
                             }
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text("Filter in ${currentPath.ifEmpty { "/" }}...") },
-                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                trailingIcon = if (searchQuery.isNotEmpty()) {
-                                    {
-                                        IconButton(
-                                            onClick = { searchQuery = "" },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(Icons.Filled.Clear, contentDescription = "Clear search")
-                                        }
+                        }
+                    }
+
+                    item(key = "explorer_search_bar") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (currentPath.isNotEmpty()) {
+                                    FilledTonalIconButton(
+                                        onClick = { currentPath = currentPath.substringBeforeLast('/', "") },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(Icons.Filled.ArrowUpward, contentDescription = "Up directory")
                                     }
-                                } else null,
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            FilterChip(
-                                selected = entrySelectionMode,
-                                onClick = { entrySelectionMode = !entrySelectionMode },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.Checklist, contentDescription = "Toggle checklist selection", modifier = Modifier.size(18.dp))
-                                },
-                                label = { Text("Select") },
+                                }
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text("Filter in ${currentPath.ifEmpty { "/" }}...") },
+                                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                    trailingIcon = if (searchQuery.isNotEmpty()) {
+                                        {
+                                            IconButton(
+                                                onClick = { searchQuery = "" },
+                                                modifier = Modifier.size(48.dp)
+                                            ) {
+                                                Icon(Icons.Filled.Clear, contentDescription = "Clear search")
+                                            }
+                                        }
+                                    } else null,
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterChip(
+                                    selected = entrySelectionMode,
+                                    onClick = { entrySelectionMode = !entrySelectionMode },
+                                    leadingIcon = {
+                                        Icon(Icons.Filled.Checklist, contentDescription = "Toggle checklist selection", modifier = Modifier.size(18.dp))
+                                    },
+                                    label = { Text("Select") },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("explorer_search_select_chip")
+                                )
+                            }
+
+                            // Sort & Type Filter Strip
+                            Row(
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("explorer_search_select_chip")
-                            )
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AssistChip(
+                                    onClick = {
+                                        val allModes = ExplorerSortMode.entries
+                                        val next = (allModes.indexOf(sortMode) + 1) % allModes.size
+                                        sortMode = allModes[next]
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Filled.Sort, contentDescription = "Sort order", modifier = Modifier.size(16.dp))
+                                    },
+                                    label = { Text("Sort: ${sortMode.label}") },
+                                    modifier = Modifier.testTag("explorer_sort_cycle_chip")
+                                )
+                                ExplorerTypeFilter.entries.forEach { filter ->
+                                    FilterChip(
+                                        selected = typeFilter == filter,
+                                        onClick = { typeFilter = filter },
+                                        label = { Text(filter.label) },
+                                        modifier = Modifier.testTag("explorer_filter_${filter.name.lowercase(Locale.US)}")
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -1767,6 +1900,14 @@ fun IsoExplorerScreen(
                                     }
                                 } else {
                                     IconButton(
+                                        onClick = { onPreviewFileClick(entry) },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("explorer_preview_file_${entry.name}")
+                                    ) {
+                                        Icon(Icons.Filled.Visibility, contentDescription = "Preview & hash file")
+                                    }
+                                    IconButton(
                                         onClick = { onExtractFileClick(entry) },
                                         modifier = Modifier.size(48.dp)
                                     ) {
@@ -1779,6 +1920,19 @@ fun IsoExplorerScreen(
                 }
             }
         }
+    }
+
+    if (inspectedEntry != null) {
+        ExplorerFileInspectorDialog(
+            entry = inspectedEntry,
+            inspection = inspectedEntryPreview,
+            isLoading = isLoadingEntryPreview,
+            isHashing = isHashingEntryPreview,
+            errorMessage = entryPreviewError,
+            onComputeHashes = { onComputeEntryHashesClick(inspectedEntry) },
+            onExtractFile = { onExtractFileClick(inspectedEntry) },
+            onDismiss = onDismissEntryPreview
+        )
     }
 
     val cueText = inspected?.cueSheetSource
